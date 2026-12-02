@@ -146,5 +146,8 @@ against the real fixture service. `HW4GradingTests` is left free for the grader.
   `loading` scenario (30 s), which exists for that purpose.
 - **Tapping the active filter** requests the next cat for that filter (literal reading of
   "Selecting a filter requests a cat").
+- **Grader file in the same target.** Shared UI-test helpers live in our own base class
+  `CatinderUITestCase` (not in extensions on `XCTestCase`/`XCUIApplication`), so helper
+  names in the staff `HW4GradingTests.swift` cannot clash with ours and break the build.
 - All three fixture cats use the `cat.fill` SF Symbol; it is tinted by breed for visual
   distinction.

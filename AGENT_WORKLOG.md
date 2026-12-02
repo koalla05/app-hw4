@@ -319,3 +319,38 @@ that filter.
 - **Verification approach:** every step ended with the full README test command; CI
   (Xcode 26.3) was checked after pushes, which caught a crash that did not reproduce
   locally on Xcode 26.6.
+
+## Session 11 — 2026-12-02: independent compliance review
+
+**Prompts:** "While I wait for CI run separate independent agent to check the compliance
+with assignment whether everyhting was done correctly", then "My tests locally failed"
+(with the failing test list), then "yes, make the helper fix".
+
+**Work done:**
+- Started a separate review agent that was given only the assignment files and the
+  repository (not the main agent's conclusions), with read-only instructions, to build its
+  own checklist from `TASKS_AND_GRADES.md` / `README.md` / `SUBMISSION.md` and audit code,
+  tests, docs and the project file.
+- My local test run failed while the review agent was running its own tests: all 10
+  failures were `Test crashed with signal kill` with no assertion failures. Both runs
+  used the same iPhone 17 simulator and terminated each other's app, so neither run was
+  valid. The reviewer then re-ran all UI tests alone → 27/27 passed. (Lesson: never run
+  two test runs on the same simulator at once.)
+- Review result: all base categories (12) and all bonus categories (4) PASS; `Fixtures.swift`,
+  README, TASKS_AND_GRADES and the CI workflow unchanged; no network use; UI test target
+  intact; no use of the reserved `HW4GradingTests` name.
+- One risk acted on: the shared UI-test helpers were global extensions on `XCTestCase`
+  and `XCUIApplication` (`element(_:)`, `openFavorites(_:)`, …). The grader compiles
+  `HW4GradingTests.swift` into the same target, and a staff helper with the same name
+  would fail the build. Moved all helpers into a base class `CatinderUITestCase` that our
+  four UI test classes inherit from; the grader's class derives from `XCTestCase`
+  directly and cannot clash. Documented in `PLAN.md` (risks section).
+- Risks reviewed and deliberately kept: controls are hidden (not just disabled) while
+  loading, since the graded assertion is "not hittable"; `favorite.<id>` is on the row's
+  name label rather than the cell ("an element" per spec); with `fail-first`, switching
+  filter during the first pending request moves the planned failure to the next request.
+
+**Verification:** README command → **TEST SUCCEEDED** (40 unit tests, 27 UI tests). Then
+compiled once with a temporary fake `HW4GradingTests.swift` that declares the same helper
+names (`XCUIApplication.element(_:)`, `openFavorites`, `waitForCat`, `assertFavorites`,
+`launchCatinder`) → **TEST BUILD SUCCEEDED**; the temporary file was deleted afterwards.

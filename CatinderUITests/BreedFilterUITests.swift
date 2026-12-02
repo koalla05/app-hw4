@@ -1,20 +1,15 @@
 import XCTest
 
 /// Bonus: breed filtering on discovery.
-final class BreedFilterUITests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-    }
-
+final class BreedFilterUITests: CatinderUITestCase {
     private func select(_ app: XCUIApplication, _ filter: String) {
-        app.element("breed.\(filter)").tap()
-        waitForValue(app.element("breed.selection"), filter)
+        element(app, "breed.\(filter)").tap()
+        waitForValue(element(app, "breed.selection"), filter)
     }
 
     func testControlsSelectFiltersAndExposeSelection() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
-        waitForValue(app.element("breed.selection"), "all")
+        let app = launchCatinder(scenario: "success")
+        waitForValue(element(app, "breed.selection"), "all")
         for id in ["breed.all", "breed.tabby", "breed.siamese"] {
             XCTAssertTrue(app.buttons[id].isHittable, "\(id) missing or not hittable")
         }
@@ -30,64 +25,64 @@ final class BreedFilterUITests: XCTestCase {
     }
 
     func testTabbyCyclesMiloLeoMilo() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
         select(app, "tabby")
         waitForCat(app, "milo")
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "leo")
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "milo")
     }
 
     func testSiameseCyclesLuna() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
         select(app, "siamese")
         waitForCat(app, "luna")
         for _ in 0..<2 {
-            app.element("cat.next").tap()
+            element(app, "cat.next").tap()
             waitForCat(app, "luna")
         }
     }
 
     func testFilterSurvivesRelaunchAndResetRestoresAll() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
         select(app, "siamese")
         waitForCat(app, "luna")
 
         app.terminate()
-        app = XCUIApplication.launchCatinder(scenario: "success", reset: false)
-        waitForValue(app.element("breed.selection"), "siamese")
+        app = launchCatinder(scenario: "success", reset: false)
+        waitForValue(element(app, "breed.selection"), "siamese")
         waitForCat(app, "luna")      // new service, first siamese result
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "luna")
 
         app.terminate()
-        app = XCUIApplication.launchCatinder(scenario: "success", reset: true)
-        waitForValue(app.element("breed.selection"), "all")
+        app = launchCatinder(scenario: "success", reset: true)
+        waitForValue(element(app, "breed.selection"), "all")
         waitForCat(app, "milo")
     }
 
     func testRetryUsesActiveFilter() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
         select(app, "siamese")
         waitForCat(app, "luna")
 
         app.terminate()
-        app = XCUIApplication.launchCatinder(scenario: "fail-first", reset: false)
-        XCTAssertTrue(app.element("cat.error").waitForExistence(timeout: 10))
-        XCTAssertEqual(app.element("breed.selection").value as? String, "siamese")
-        app.element("cat.retry").tap()
+        app = launchCatinder(scenario: "fail-first", reset: false)
+        XCTAssertTrue(element(app, "cat.error").waitForExistence(timeout: 10))
+        XCTAssertEqual(element(app, "breed.selection").value as? String, "siamese")
+        element(app, "cat.retry").tap()
         waitForCat(app, "luna")
     }
 
     func testSwitchingFiltersKeepsFavoritesAndFilteredCatCanBeSavedAndRemoved() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
 
         select(app, "siamese")
         waitForCat(app, "luna")
@@ -99,26 +94,26 @@ final class BreedFilterUITests: XCTestCase {
         openDiscovery(app)
         select(app, "siamese")
         waitForCat(app, "luna")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
         openFavorites(app)
         assertFavorites(app, ["milo", "luna"])
 
-        app.element("favorite.remove.luna").tap()
+        element(app, "favorite.remove.luna").tap()
         assertFavorites(app, ["milo"])
         openDiscovery(app)
-        waitForValue(app.element("breed.selection"), "siamese")
+        waitForValue(element(app, "breed.selection"), "siamese")
         select(app, "all")
         openFavorites(app)
         assertFavorites(app, ["milo"])
     }
 
     func testSelectingFilterWhileLoadingReplacesRequest() {
-        let app = XCUIApplication.launchCatinder(scenario: "loading")
-        XCTAssertTrue(app.element("cat.loading").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.element("breed.tabby").isHittable)
+        let app = launchCatinder(scenario: "loading")
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "breed.tabby").isHittable)
         select(app, "tabby")
-        XCTAssertTrue(app.element("cat.loading").exists)
-        assertNotHittable(app.element("cat.next"))
-        assertNotHittable(app.element("cat.favorite"))
+        XCTAssertTrue(element(app, "cat.loading").exists)
+        assertNotHittable(element(app, "cat.next"))
+        assertNotHittable(element(app, "cat.favorite"))
     }
 }

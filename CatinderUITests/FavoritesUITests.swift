@@ -1,16 +1,11 @@
 import XCTest
 
 /// End-to-end tests of navigation and the favorites screen.
-final class FavoritesUITests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-    }
-
+final class FavoritesUITests: CatinderUITestCase {
     func testNavigationControlsPresentAndDiscoveryInitiallySelected() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
-        let discoveryTab = app.element("nav.discovery")
-        let favoritesTab = app.element("nav.favorites")
+        let app = launchCatinder(scenario: "success")
+        let discoveryTab = element(app, "nav.discovery")
+        let favoritesTab = element(app, "nav.favorites")
         XCTAssertTrue(discoveryTab.waitForExistence(timeout: 5))
         XCTAssertTrue(discoveryTab.isHittable)
         XCTAssertTrue(favoritesTab.isHittable)
@@ -25,7 +20,7 @@ final class FavoritesUITests: XCTestCase {
 
     /// Checks the element types XCUITest reports, in case queries are typed (e.g. `app.buttons[...]`).
     func testElementsHaveExpectedTypes() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         XCTAssertTrue(app.tabBars.buttons["nav.discovery"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["nav.favorites"].exists)
         XCTAssertTrue(app.activityIndicators["cat.loading"].exists || app.staticTexts["cat.name"].waitForExistence(timeout: 5))
@@ -42,82 +37,82 @@ final class FavoritesUITests: XCTestCase {
     }
 
     func testLoadingIndicatorType() {
-        let app = XCUIApplication.launchCatinder(scenario: "loading")
+        let app = launchCatinder(scenario: "loading")
         XCTAssertTrue(app.activityIndicators["cat.loading"].waitForExistence(timeout: 5))
     }
 
     func testErrorElementTypes() {
-        let app = XCUIApplication.launchCatinder(scenario: "fail-first")
+        let app = launchCatinder(scenario: "fail-first")
         XCTAssertTrue(app.staticTexts["cat.error"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["cat.retry"].isHittable)
     }
 
     func testEmptyStateAfterReset() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         openFavorites(app)
         assertFavorites(app, [])
     }
 
     func testAddIdempotentOrderRemoveAndReAdd() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
-        app.element("cat.favorite").tap()            // idempotent re-add
-        app.element("cat.next").tap()
+        element(app, "cat.favorite").tap()
+        element(app, "cat.favorite").tap()            // idempotent re-add
+        element(app, "cat.next").tap()
         waitForCat(app, "luna")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
 
         openFavorites(app)
         assertFavorites(app, ["milo", "luna"])
 
-        app.element("favorite.remove.milo").tap()
-        waitForDisappearance(app.element("favorite.milo"))
+        element(app, "favorite.remove.milo").tap()
+        waitForDisappearance(element(app, "favorite.milo"))
         assertFavorites(app, ["luna"])
 
         // Back on discovery: same cat, no new request.
         openDiscovery(app)
         waitForCat(app, "luna")
-        XCTAssertFalse(app.element("cat.loading").exists)
+        XCTAssertFalse(element(app, "cat.loading").exists)
 
         // Re-saving a removed cat appends it at the end.
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "leo")
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
         openFavorites(app)
         assertFavorites(app, ["luna", "milo"])
 
-        app.element("favorite.remove.luna").tap()
-        app.element("favorite.remove.milo").tap()
+        element(app, "favorite.remove.luna").tap()
+        element(app, "favorite.remove.milo").tap()
         assertFavorites(app, [])
     }
 
     func testSwitchingScreensDoesNotRequestOrChangeFavorites() {
-        let app = XCUIApplication.launchCatinder(scenario: "success")
+        let app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
         for _ in 0..<2 {
             openFavorites(app)
             assertFavorites(app, ["milo"])
             openDiscovery(app)
-            XCTAssertFalse(app.element("cat.loading").exists, "Returning must not start a request")
+            XCTAssertFalse(element(app, "cat.loading").exists, "Returning must not start a request")
             waitForCat(app, "milo")
         }
         // The next request continues the same sequence.
-        app.element("cat.next").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "luna")
     }
 
     func testNavigationAvailableWhileLoading() {
-        let app = XCUIApplication.launchCatinder(scenario: "loading")
-        XCTAssertTrue(app.element("cat.loading").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.element("nav.favorites").isHittable)
+        let app = launchCatinder(scenario: "loading")
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "nav.favorites").isHittable)
         openFavorites(app)
         assertFavorites(app, [])
-        XCTAssertTrue(app.element("nav.discovery").isHittable)
+        XCTAssertTrue(element(app, "nav.discovery").isHittable)
         openDiscovery(app)
-        XCTAssertTrue(app.element("cat.loading").exists, "Still the same pending request")
-        assertNotHittable(app.element("cat.next"))
+        XCTAssertTrue(element(app, "cat.loading").exists, "Still the same pending request")
+        assertNotHittable(element(app, "cat.next"))
     }
 }

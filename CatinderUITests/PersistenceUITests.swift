@@ -3,38 +3,33 @@ import XCTest
 /// Favorites must survive termination and relaunch (without `CATINDER_RESET`), and the
 /// reset flag must clear them. Each relaunch starts a new app process, so nothing can come
 /// from the previous process's memory.
-final class PersistenceUITests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
-    }
-
+final class PersistenceUITests: CatinderUITestCase {
     /// Terminates the running app and launches it again without resetting.
     private func relaunch(_ app: XCUIApplication, scenario: String = "success") -> XCUIApplication {
         app.terminate()
-        return XCUIApplication.launchCatinder(scenario: scenario, reset: false)
+        return launchCatinder(scenario: scenario, reset: false)
     }
 
     private func saveMiloAndLuna(_ app: XCUIApplication) {
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
-        app.element("cat.next").tap()
+        element(app, "cat.favorite").tap()
+        element(app, "cat.next").tap()
         waitForCat(app, "luna")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
     }
 
     func testAddedCatsSurviveRelaunchAndRemovedStayRemoved() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         saveMiloAndLuna(app)
 
         // Relaunch 1: both favorites are back, in insertion order, with their display data.
         app = relaunch(app)
         openFavorites(app)
         assertFavorites(app, ["milo", "luna"])
-        XCTAssertEqual(app.element("favorite.milo").label, "Milo")
-        XCTAssertEqual(app.element("favorite.luna").label, "Luna")
+        XCTAssertEqual(element(app, "favorite.milo").label, "Milo")
+        XCTAssertEqual(element(app, "favorite.luna").label, "Luna")
 
-        app.element("favorite.remove.milo").tap()
+        element(app, "favorite.remove.milo").tap()
         assertFavorites(app, ["luna"])
 
         // Relaunch 2: the removed cat stays removed.
@@ -44,11 +39,11 @@ final class PersistenceUITests: XCTestCase {
     }
 
     func testRemovingAllSurvivesRelaunch() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
         openFavorites(app)
-        app.element("favorite.remove.milo").tap()
+        element(app, "favorite.remove.milo").tap()
         assertFavorites(app, [])
 
         app = relaunch(app)
@@ -57,24 +52,24 @@ final class PersistenceUITests: XCTestCase {
     }
 
     func testResetClearsFavorites() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         saveMiloAndLuna(app)
 
         app.terminate()
-        app = XCUIApplication.launchCatinder(scenario: "success", reset: true)
+        app = launchCatinder(scenario: "success", reset: true)
         openFavorites(app)
         assertFavorites(app, [])
     }
 
     func testRelaunchStartsANewServiceButKeepsFavorites() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         saveMiloAndLuna(app)
 
         // A new fixture service starts at the first cat again.
         app = relaunch(app)
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()     // already saved: no duplicate
-        app.element("cat.next").tap()
+        element(app, "cat.favorite").tap()     // already saved: no duplicate
+        element(app, "cat.next").tap()
         waitForCat(app, "luna")
 
         openFavorites(app)
@@ -82,13 +77,13 @@ final class PersistenceUITests: XCTestCase {
     }
 
     func testFavoritesSurviveRelaunchIntoAnotherScenario() {
-        var app = XCUIApplication.launchCatinder(scenario: "success")
+        var app = launchCatinder(scenario: "success")
         waitForCat(app, "milo")
-        app.element("cat.favorite").tap()
+        element(app, "cat.favorite").tap()
 
         // Favorites are available while the new launch's first request is still pending.
         app = relaunch(app, scenario: "loading")
-        XCTAssertTrue(app.element("cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
         openFavorites(app)
         assertFavorites(app, ["milo"])
     }
