@@ -63,7 +63,6 @@ flowchart TD
     FS -->|"didChange notification"| FVM
     DVM -->|"read / save filter"| BF
 
-    classDef planned stroke-dasharray: 5 5,color:#888;
 ```
 
 ### Components
@@ -77,7 +76,7 @@ flowchart TD
   Posts a change notification that both view models observe.
 - Reset happens in `SceneDelegate` before any UI is created, and only when
   `CATINDER_RESET=1`.
-- `DiscoveryViewModel` — state `loading | loaded(Cat) | failed`, a single `Task?` so only
+- `DiscoveryViewModel` — state `idle | loading | loaded(Cat) | failed`, a single `Task?` so only
   one request is in flight; Next/Retry reuse the same service instance; Favorite saves the
   displayed cat; reports favorites changes so the button shows "Favorite"/"Saved".
 - `DiscoveryViewController` — `cat.loading`, `cat.image`, `cat.name` (value = cat ID),
@@ -110,18 +109,42 @@ flowchart TD
 5. **Persistence end-to-end** — relaunch UI tests. ✅
 6. **Bonus breed filter** — controls, filtered next/retry, persisted filter, unit and UI
    tests. ✅
-7. **Tests & wrap-up** — view-model unit tests with a stub service, UI tests for every
-   scenario, final worklog, submission.
+7. **Tests & wrap-up** — final clean test run, plan/worklog review, CI green on
+   Xcode 26.3, submission. ✅
 
-## Acceptance criteria
+## Acceptance criteria and how they are tested
 
-- Launch shows `cat.loading`, with `cat.image`/`cat.name`/`cat.next`/`cat.favorite` not
-  hittable; then `cat.name` value is `milo` and `cat.image` exists.
-- `fail-first`: `cat.error` + `cat.retry` shown; retry gives `milo`.
-- Next repeatedly gives `luna`, `leo`, `milo`.
-- Favorites: empty state, idempotent add, insertion order, remove, re-add appends;
-  switching tabs doesn't change favorites or start a request.
-- Favorites survive relaunch without reset; removed cats stay removed; reset clears them.
-- Bonus: tabby cycles `milo, leo, milo`; siamese cycles `luna`; filter survives relaunch;
-  reset restores `all`; favorites unaffected by filter changes.
-- README test command passes locally with my own unit and UI tests.
+All criteria are met; each is covered by at least one automated test.
+
+| Criterion | Tests |
+|---|---|
+| While loading: `cat.loading` shown, `cat.image`/`cat.name` hidden, next/favorite/retry not hittable | `DiscoveryUITests.testLoadingStateHidesCatAndControls`, `testNextShowsLoadingAndHidesControls` |
+| First cat is `milo` with `cat.image` | `DiscoveryUITests.testFirstCatIsMiloWithImage` |
+| `fail-first`: `cat.error` + `cat.retry`; retry returns `milo` from the same service | `DiscoveryUITests.testFailFirstShowsErrorThenRetryReturnsMilo`, `DiscoveryViewModelTests.testFailureThenRetryUsesSameServiceAndRecovers` |
+| Only one request in flight | `DiscoveryViewModelTests.testOnlyOneRequestInFlight`, `testSelectingFilterWhileLoadingReplacesPendingRequest` |
+| Next gives `luna`, `leo`, `milo` | `DiscoveryUITests.testNextCyclesLunaLeoMilo` |
+| Favorites: empty state, idempotent add, insertion order, remove, re-add appends | `FavoritesUITests.testEmptyStateAfterReset`, `testAddIdempotentOrderRemoveAndReAdd`; `FavoritesStoreTests`; `FavoritesViewModelTests` |
+| Navigation: identifiers hittable, Discovery initially selected, switching screens neither requests nor changes favorites, available while loading | `FavoritesUITests.testNavigationControlsPresentAndDiscoveryInitiallySelected`, `testSwitchingScreensDoesNotRequestOrChangeFavorites`, `testNavigationAvailableWhileLoading`, `testElementsHaveExpectedTypes` |
+| Favorites survive relaunch; removed stay removed; reset clears | `PersistenceUITests` (5 tests), `FavoritesStoreTests.testPersistsAcrossInstances` |
+| Bonus: selection controls and `breed.selection` value | `BreedFilterUITests.testControlsSelectFiltersAndExposeSelection` |
+| Bonus: tabby `milo, leo, milo`; siamese `luna`; next/retry use the filter | `BreedFilterUITests.testTabbyCyclesMiloLeoMilo`, `testSiameseCyclesLuna`, `testRetryUsesActiveFilter`; `DiscoveryViewModelTests.testNextAndRetryUseActiveFilter` |
+| Bonus: filter survives relaunch; reset restores `all` | `BreedFilterUITests.testFilterSurvivesRelaunchAndResetRestoresAll`, `BreedFilterStoreTests` |
+| Bonus: filters never change favorites; filtered cat can be saved and removed | `BreedFilterUITests.testSwitchingFiltersKeepsFavoritesAndFilteredCatCanBeSavedAndRemoved` |
+
+Test suites: unit tests in `CatinderTests` (view models with a controllable `StubCatService`,
+stores with temporary files, environment parsing) and UI tests in `CatinderUITests`
+against the real fixture service. `HW4GradingTests` is left free for the grader.
+
+## Known limitations and risks
+
+- **Xcode 26.3 crash workaround.** Deallocating a plain Swift class under the target's
+  default `MainActor` isolation crashed with Xcode 26.3 (CI) but not 26.6 (local).
+  `FavoritesStore` and `BreedFilterStore` are therefore `nonisolated`; confirmed green
+  on CI.
+- **Loading in the `success` scenario.** `app.launch()` takes ~3–5 s, so the 1 s first
+  request may already be finished when a test first looks. Loading is tested in the
+  `loading` scenario (30 s), which exists for that purpose.
+- **Tapping the active filter** requests the next cat for that filter (literal reading of
+  "Selecting a filter requests a cat").
+- All three fixture cats use the `cat.fill` SF Symbol; it is tinted by breed for visual
+  distinction.

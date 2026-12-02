@@ -285,3 +285,37 @@ menawhile"
 
 **Verification:** README command → **TEST SUCCEEDED**: 40 unit tests and 27 UI tests,
 0 failures.
+
+## Session 10 — 2026-12-02: wrap-up
+
+**Prompt:** "yeah it makes sense to proceed to the next cat when active filter is tapped.
+We can move on to last step"
+
+**Decision confirmed by me:** tapping the already active filter requests the next cat for
+that filter.
+
+**Work done:**
+- Final clean verification: deleted derived data and ran the README command from scratch
+  → **TEST SUCCEEDED** (40 unit tests, 27 UI tests, 0 failures).
+- Checked that no file or class uses the reserved name `HW4GradingTests`, that
+  `Fixtures.swift` is unchanged since the initial commit, and that the
+  `CatinderUITests` target and directory are intact.
+- Finalized `PLAN.md`: milestone 7 done, a table mapping every acceptance criterion
+  (including all bonus categories) to the tests that cover it (all referenced test
+  names verified to exist), and a "Known limitations and risks" section (Xcode 26.3
+  workaround, loading timing in the `success` scenario, active-filter tap, shared image).
+
+## Summary of agent use
+
+- **Tool:** Claude Code (Claude Opus 5.5) in the VS Code extension, across sessions 1–10.
+- **What the agent did:** read the assignment, proposed the step plan, wrote the app code
+  (environment parsing, stores, view models, view controllers, tab bar), all unit and UI
+  tests, the architecture diagram, `PLAN.md` and this worklog; investigated the red CI
+  runs and implemented the Xcode 26.3 workaround.
+- **What I did:** set the order of steps, reviewed the plan and the architecture diagram
+  before it was added to `PLAN.md`, asked for the MVVM structure on both screens, made
+  the repository public so CI results could be checked, supplied the CI log excerpts,
+  decided the active-filter behavior, and made every commit and push myself.
+- **Verification approach:** every step ended with the full README test command; CI
+  (Xcode 26.3) was checked after pushes, which caught a crash that did not reproduce
+  locally on Xcode 26.6.
