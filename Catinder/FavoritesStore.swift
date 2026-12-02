@@ -3,7 +3,12 @@ import Foundation
 /// Persists favorite cats (IDs plus displayed data) as JSON in Application Support.
 /// Order is insertion order, earliest first. Every mutation is written to disk immediately
 /// (atomic write), so favorites survive app termination.
-final class FavoritesStore {
+///
+/// `nonisolated` opts this plain model class out of the target's default `MainActor`
+/// isolation. With Xcode 26.3, deallocating the MainActor-isolated version crashed with
+/// "pointer being freed was not allocated" (seen on CI in unit tests that release a store);
+/// Xcode 26.6 did not reproduce it. The store is still only used from the main thread.
+nonisolated final class FavoritesStore {
     static let didChangeNotification = Notification.Name("FavoritesStore.didChange")
 
     private let fileURL: URL

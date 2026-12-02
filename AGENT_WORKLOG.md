@@ -146,3 +146,67 @@ follow the same pattern and the favorites logic is unit-testable without UI.
 
 **Verification:** README command → **TEST SUCCEEDED**: 28 unit tests and 7 UI tests,
 0 failures.
+## Session 6 — 2026-12-02: tab bar and favorites screen
+
+**Prompt:** "okay lets proceed with step 3 - tab bar and favorites screen"
+
+**Work done:**
+- Added `Catinder/FavoritesViewController.swift`: inset-grouped `UITableView` rendering
+  `FavoritesViewModel.rows` top to bottom in insertion order. Each cell has the cat
+  symbol, a name label `favorite.<id>` (accessibility value = ID), the breed, and a trash
+  button `favorite.remove.<id>`. Empty state label `favorites.empty` replaces the table.
+  Reloads on the view model's `onChange`, so cats saved on discovery appear immediately.
+- `SceneDelegate` now builds a `UITabBarController` with two navigation controllers;
+  tab items carry the identifiers `nav.discovery` and `nav.favorites`, and Discovery is
+  selected at launch. Screens are created once, so switching tabs never starts a request.
+- Added `CatinderUITests/UITestHelpers.swift` (launch with scenario/reset, element lookup
+  by identifier, wait for value/disappearance, not-hittable assertion) and refactored
+  `DiscoveryUITests` to use it.
+- Added `CatinderUITests/FavoritesUITests.swift` (8 tests): tab identifiers present,
+  hittable and Discovery initially selected; empty state after reset; add + idempotent
+  re-add + insertion order (by row frame) + remove + re-add appends at the end;
+  switching tabs neither requests nor changes favorites; navigation works while a
+  request is pending; typed queries (`app.tabBars.buttons`, `app.buttons`,
+  `app.staticTexts`, `app.images`, `app.activityIndicators`) find every identifier.
+- Updated the `PLAN.md` diagram (tab bar and favorites screen now implemented) and
+  marked milestone 4 done.
+
+**Decisions:**
+- Table cells are explicitly *not* accessibility elements; otherwise VoiceOver/XCUITest
+  would merge the cell into one element and hide the remove button inside it.
+- The identifier `favorite.<id>` is on the name label (a static text with value = ID), and
+  the remove button is a sibling, so both are reachable individually.
+- Added typed-query tests because the staff tests may query by element type rather than
+  "any element with this identifier".
+
+**Verification:** README command → **TEST SUCCEEDED**: 28 unit tests and 12 UI tests,
+0 failures; the 3 typed-query tests were then added and run separately → all passed.
+
+## Session 7 — 2026-12-02: red CI investigation
+
+**Prompt:** "why each of the commit goes together with red error from CII?" (followed by
+making the repository public and pasting parts of the CI log)
+
+**Investigation:**
+- First guess (Xcode 26.3 missing on the `macos-15` runner) was wrong: via the public
+  GitHub API, the initial commit's run was green and "Select Xcode" succeeded in every run;
+  only "Run tests" failed (exit code 65). Job logs need admin rights, so the log excerpts
+  were pasted manually.
+- A clean clone of the first failing commit passed locally — but locally Xcode is 26.6,
+  CI uses 26.3 (the version required by the README).
+- A second guess (unit and UI tests running concurrently, because log lines were
+  interleaved) was also not the cause.
+- The decisive log excerpt: every unit test that releases a `FavoritesStore` during the
+  test crashed the test host with `malloc: *** error for object 0x262543f40: pointer being
+  freed was not allocated` (same address in every process). Tests that keep the store
+  alive in a property passed. Conclusion: deallocating `FavoritesStore` crashes when built
+  with Xcode 26.3 — a compiler code-generation problem for a plain Swift class under the
+  target's `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, not a bug in the store's logic.
+  The app itself never releases its store, so app behavior and UI tests were unaffected.
+
+**Fix:** Marked `FavoritesStore` as `nonisolated final class` so it no longer uses the
+default MainActor isolation (it is a plain file-backed model and is still only used from
+the main thread). Documented the reason in a code comment.
+
+**Verification:** Local README command (Xcode 26.6) → **TEST SUCCEEDED**: 28 unit tests and
+15 UI tests. The fix can only be confirmed on CI (Xcode 26.3) after the next push.

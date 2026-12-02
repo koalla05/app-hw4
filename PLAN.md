@@ -25,9 +25,9 @@ flowchart TD
     end
 
     subgraph View["View (UIKit)"]
-        TAB["UITabBarController<br/>nav.discovery · nav.favorites"]:::planned
+        TAB["UITabBarController<br/>nav.discovery · nav.favorites"]
         DVC["DiscoveryViewController<br/>cat.loading · cat.image · cat.name<br/>cat.error · cat.retry · cat.next · cat.favorite<br/>breed.* (bonus)"]
-        FVC["FavoritesViewController<br/>favorites.empty · favorite.&lt;id&gt; · favorite.remove.&lt;id&gt;"]:::planned
+        FVC["FavoritesViewController<br/>favorites.empty · favorite.&lt;id&gt; · favorite.remove.&lt;id&gt;"]
     end
 
     subgraph ViewModel["ViewModel"]
@@ -45,16 +45,16 @@ flowchart TD
     SD -->|"creates (failFirst only for fail-first)"| SVC
     SD -->|"creates; removeAll() if reset"| FS
     SD -->|"creates & injects"| DVM
-    SD -.->|"creates & injects"| FVM
+    SD -->|"creates & injects"| FVM
     SD -.-> BF
-    SD -.-> TAB
-    TAB -.-> DVC
-    TAB -.-> FVC
+    SD --> TAB
+    TAB --> DVC
+    TAB --> FVC
 
     DVC -->|"next / retry / favorite"| DVM
     DVM -->|"onStateChange · onFavoritesChange"| DVC
-    FVC -.->|"remove(id)"| FVM
-    FVM -.->|"onChange"| FVC
+    FVC -->|"remove(id)"| FVM
+    FVM -->|"onChange"| FVC
 
     DVM -->|"nextCat(breedID:) async"| SVC
     DVM -->|"add(cat)"| FS
@@ -102,7 +102,8 @@ flowchart TD
    `SceneDelegate`, unit tests. ✅
 3. **Discovery screen** — view model + view controller, loading/error/retry/next, unit
    and UI tests; `FavoritesViewModel` added ahead of the favorites screen. ✅
-4. **Navigation & Favorites screen** — tab bar, favorites view controller, add/remove.
+4. **Navigation & Favorites screen** — tab bar, favorites view controller, add/remove,
+   UI tests. ✅
 5. **Persistence end-to-end** — relaunch UI tests.
 6. **Bonus breed filter** — controls, filtered next/retry, persisted filter.
 7. **Tests & wrap-up** — view-model unit tests with a stub service, UI tests for every
