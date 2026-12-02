@@ -1,5 +1,6 @@
 import UIKit
 
+/// Composition root: builds the dependencies from the launch environment and the first screen.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -21,25 +22,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             favoritesStore.removeAll()
         }
         self.favoritesStore = favoritesStore
-        catService = environment.makeCatService()
+        let catService = environment.makeCatService()
+        self.catService = catService
 
-        // Placeholder UI until the discovery/favorites screens are implemented (step 2–3).
+        let discoveryViewModel = DiscoveryViewModel(service: catService, favoritesStore: favoritesStore)
+        let discovery = DiscoveryViewController(viewModel: discoveryViewModel)
+
+        // Discovery is the only screen for now; the tab bar with Favorites comes in step 3.
         let window = UIWindow(windowScene: windowScene)
-        let controller = UIViewController()
-        controller.view.backgroundColor = .systemBackground
-        controller.view.accessibilityIdentifier = "hw4Starter"
-        let label = UILabel()
-        label.text = "HW4 Starter"
-        label.font = .preferredFont(forTextStyle: .title1)
-        label.textAlignment = .center
-        label.accessibilityIdentifier = "HW4 Starter"
-        controller.view.addSubview(label)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: controller.view.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: controller.view.centerYAnchor)
-        ])
-        window.rootViewController = UINavigationController(rootViewController: controller)
+        window.rootViewController = UINavigationController(rootViewController: discovery)
         window.makeKeyAndVisible()
         self.window = window
     }

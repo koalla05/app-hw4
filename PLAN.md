@@ -9,23 +9,85 @@ and is covered by my own unit and UI tests.
 
 ## Design
 
+**Architecture: MVVM on UIKit.** Models hold data and persistence, view models hold
+screen state and logic (no UIKit, unit-tested with stubs), and view controllers only render
+state and forward user actions. View controllers talk only to their own view model; only
+view models talk to the model layer.
+
+Solid boxes are implemented; dashed boxes are planned.
+
+```mermaid
+flowchart TD
+    subgraph Launch["Launch & composition"]
+        ENV["Launch environment<br/>CATINDER_SCENARIO · CATINDER_RESET"]
+        AE["AppEnvironment<br/>parses scenario & reset flag"]
+        SD["SceneDelegate<br/>composition root"]
+    end
+
+    subgraph View["View (UIKit)"]
+        TAB["UITabBarController<br/>nav.discovery · nav.favorites"]:::planned
+        DVC["DiscoveryViewController<br/>cat.loading · cat.image · cat.name<br/>cat.error · cat.retry · cat.next · cat.favorite<br/>breed.* (bonus)"]
+        FVC["FavoritesViewController<br/>favorites.empty · favorite.&lt;id&gt; · favorite.remove.&lt;id&gt;"]:::planned
+    end
+
+    subgraph ViewModel["ViewModel"]
+        DVM["DiscoveryViewModel<br/>state: idle → loading → loaded / failed<br/>one in-flight Task"]
+        FVM["FavoritesViewModel<br/>rows in insertion order · isEmpty · remove(id)"]
+    end
+
+    subgraph Model["Model"]
+        SVC["FixtureCatService : CatService<br/>(provided, unchanged)<br/>new instance per launch"]
+        FS["FavoritesStore<br/>ordered [Cat] → favorites.json<br/>(Application Support, atomic writes)"]
+        BF["BreedFilterStore<br/>active filter (bonus)"]:::planned
+    end
+
+    ENV --> AE --> SD
+    SD -->|"creates (failFirst only for fail-first)"| SVC
+    SD -->|"creates; removeAll() if reset"| FS
+    SD -->|"creates & injects"| DVM
+    SD -.->|"creates & injects"| FVM
+    SD -.-> BF
+    SD -.-> TAB
+    TAB -.-> DVC
+    TAB -.-> FVC
+
+    DVC -->|"next / retry / favorite"| DVM
+    DVM -->|"onStateChange · onFavoritesChange"| DVC
+    FVC -.->|"remove(id)"| FVM
+    FVM -.->|"onChange"| FVC
+
+    DVM -->|"nextCat(breedID:) async"| SVC
+    DVM -->|"add(cat)"| FS
+    FVM -->|"rows · remove(id)"| FS
+    FS -->|"didChange notification"| DVM
+    FS -->|"didChange notification"| FVM
+    DVM -.->|"read / save filter"| BF
+
+    classDef planned stroke-dasharray: 5 5,color:#888;
+```
+
+### Components
+
 - **UIKit**, keeping the starter's `SceneDelegate` as the composition root.
 - `AppEnvironment` — parses `CATINDER_SCENARIO` / `CATINDER_RESET` and creates a **new**
   `FixtureCatService(failFirst:)` per launch (`true` only for `fail-first`; no scenario
   falls back to the same fixture, so the app is usable offline).
 - `FavoritesStore` — ordered `[Cat]` encoded as JSON in Application Support, written
   atomically on every change. Add is idempotent; remove then add appends at the end.
-  Posts a change notification so the Favorites screen can refresh.
+  Posts a change notification that both view models observe.
 - Reset happens in `SceneDelegate` before any UI is created, and only when
   `CATINDER_RESET=1`.
 - `DiscoveryViewModel` — state `loading | loaded(Cat) | failed`, a single `Task?` so only
-  one request is in flight; Next/Retry reuse the same service instance.
+  one request is in flight; Next/Retry reuse the same service instance; Favorite saves the
+  displayed cat; reports favorites changes so the button shows "Favorite"/"Saved".
 - `DiscoveryViewController` — `cat.loading`, `cat.image`, `cat.name` (value = cat ID),
   `cat.error`, `cat.retry`, `cat.next`, `cat.favorite`. Unavailable controls are
   **hidden** (not just disabled), because XCUITest treats a disabled visible button as
   hittable.
 - `UITabBarController` with tab items `nav.discovery` (initially selected) and
   `nav.favorites`; switching tabs never starts a request.
+- `FavoritesViewModel` — display rows in insertion order, `isEmpty`, `remove(id:)`, and an
+  `onChange` callback for changes made on either screen.
 - `FavoritesViewController` — vertical list in insertion order; each row has a label
   `favorite.<id>` (value = ID) and a button `favorite.remove.<id>`; `favorites.empty` when
   empty.
@@ -38,8 +100,9 @@ and is covered by my own unit and UI tests.
 1. **Setup** — verify toolchain, write plan/worklog. ✅
 2. **Environment & persistence** — `AppEnvironment`, `FavoritesStore`, reset in
    `SceneDelegate`, unit tests. ✅
-3. **Discovery screen** — view model + view controller, loading/error/retry/next.
-4. **Navigation & Favorites screen** — tab bar, favorites list, add/remove.
+3. **Discovery screen** — view model + view controller, loading/error/retry/next, unit
+   and UI tests; `FavoritesViewModel` added ahead of the favorites screen. ✅
+4. **Navigation & Favorites screen** — tab bar, favorites view controller, add/remove.
 5. **Persistence end-to-end** — relaunch UI tests.
 6. **Bonus breed filter** — controls, filtered next/retry, persisted filter.
 7. **Tests & wrap-up** — view-model unit tests with a stub service, UI tests for every

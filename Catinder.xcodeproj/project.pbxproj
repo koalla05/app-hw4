@@ -6,9 +6,6 @@
 	objectVersion = 77;
 	objects = {
 
-/* Begin PBXBuildFile section */
-/* End PBXBuildFile section */
-
 /* Begin PBXContainerItemProxy section */
 		A4A65BD8307F60F200D6717F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -583,10 +580,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-
-
-
 	};
 	rootObject = A4A65BC2307F60EF00D6717F /* Project object */;
 }
