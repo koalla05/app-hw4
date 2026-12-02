@@ -4,7 +4,7 @@ import XCTest
 final class DiscoveryUITests: CatinderUITestCase {
     func testLoadingStateHidesCatAndControls() {
         let app = launchCatinder(scenario: "loading")
-        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(element(app, "cat.image").exists)
         XCTAssertFalse(element(app, "cat.name").exists)
         assertNotHittable(element(app, "cat.next"))
@@ -46,7 +46,7 @@ final class DiscoveryUITests: CatinderUITestCase {
 
     func testFailFirstShowsErrorThenRetryReturnsMilo() {
         let app = launchCatinder(scenario: "fail-first")
-        XCTAssertTrue(element(app, "cat.error").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "cat.error").waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(element(app, "cat.retry").isHittable)
         XCTAssertFalse(element(app, "cat.name").exists)
         assertNotHittable(element(app, "cat.favorite"))

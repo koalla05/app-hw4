@@ -354,3 +354,23 @@ with assignment whether everyhting was done correctly", then "My tests locally f
 compiled once with a temporary fake `HW4GradingTests.swift` that declares the same helper
 names (`XCUIApplication.element(_:)`, `openFavorites`, `waitForCat`, `assertFavorites`,
 `launchCatinder`) → **TEST BUILD SUCCEEDED**; the temporary file was deleted afterwards.
+
+## Session 12 — 2026-12-02: flaky UI test on CI
+
+**Prompt:** "Tests failes in CI … FavoritesUITests.swift:112: error: …
+testNavigationAvailableWhileLoading : XCTAssertTrue failed. Help me with that" (followed by
+the test's timeline from the CI log)
+
+**Analysis of the CI timeline:** one existence query for `cat.loading` took 4.3 s and the
+next took 25 s (locally ~0.05 s), so by the time the test tapped the Favorites tab the 30 s
+`loading` request had already finished; `favorites.empty` was then checked for only 5 s
+and not found. The previous docs-only commit (`fb8236a`) also failed on CI while the same
+app code had been green before, so this is an intermittently overloaded CI simulator, not
+an app defect. The test passes reliably locally and passed on CI for `a606fa7`.
+
+**Work done:** added `CatinderUITestCase.timeout` (20 s) and used it for every wait in our
+UI tests (previously 5–10 s). Waits return as soon as their condition holds, so this does
+not slow down passing runs. The starter test was left unchanged.
+
+**Verification:** README command → **TEST SUCCEEDED** (40 unit tests, 27 UI tests). CI
+result to be checked after the next push.

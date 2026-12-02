@@ -73,7 +73,7 @@ final class BreedFilterUITests: CatinderUITestCase {
 
         app.terminate()
         app = launchCatinder(scenario: "fail-first", reset: false)
-        XCTAssertTrue(element(app, "cat.error").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "cat.error").waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(element(app, "breed.selection").value as? String, "siamese")
         element(app, "cat.retry").tap()
         waitForCat(app, "luna")
@@ -109,7 +109,7 @@ final class BreedFilterUITests: CatinderUITestCase {
 
     func testSelectingFilterWhileLoadingReplacesRequest() {
         let app = launchCatinder(scenario: "loading")
-        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(element(app, "breed.tabby").isHittable)
         select(app, "tabby")
         XCTAssertTrue(element(app, "cat.loading").exists)

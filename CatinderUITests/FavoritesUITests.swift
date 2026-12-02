@@ -6,7 +6,7 @@ final class FavoritesUITests: CatinderUITestCase {
         let app = launchCatinder(scenario: "success")
         let discoveryTab = element(app, "nav.discovery")
         let favoritesTab = element(app, "nav.favorites")
-        XCTAssertTrue(discoveryTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(discoveryTab.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(discoveryTab.isHittable)
         XCTAssertTrue(favoritesTab.isHittable)
         XCTAssertTrue(discoveryTab.isSelected)
@@ -21,29 +21,29 @@ final class FavoritesUITests: CatinderUITestCase {
     /// Checks the element types XCUITest reports, in case queries are typed (e.g. `app.buttons[...]`).
     func testElementsHaveExpectedTypes() {
         let app = launchCatinder(scenario: "success")
-        XCTAssertTrue(app.tabBars.buttons["nav.discovery"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["nav.discovery"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.tabBars.buttons["nav.favorites"].exists)
-        XCTAssertTrue(app.activityIndicators["cat.loading"].exists || app.staticTexts["cat.name"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["cat.name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.activityIndicators["cat.loading"].exists || app.staticTexts["cat.name"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["cat.name"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.images["cat.image"].exists)
         XCTAssertTrue(app.buttons["cat.next"].exists)
         XCTAssertTrue(app.buttons["cat.favorite"].exists)
         app.buttons["cat.favorite"].tap()
         app.tabBars.buttons["nav.favorites"].tap()
-        XCTAssertTrue(app.staticTexts["favorite.milo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["favorite.milo"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["favorite.remove.milo"].exists)
         app.buttons["favorite.remove.milo"].tap()
-        XCTAssertTrue(app.staticTexts["favorites.empty"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["favorites.empty"].waitForExistence(timeout: Self.timeout))
     }
 
     func testLoadingIndicatorType() {
         let app = launchCatinder(scenario: "loading")
-        XCTAssertTrue(app.activityIndicators["cat.loading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.activityIndicators["cat.loading"].waitForExistence(timeout: Self.timeout))
     }
 
     func testErrorElementTypes() {
         let app = launchCatinder(scenario: "fail-first")
-        XCTAssertTrue(app.staticTexts["cat.error"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["cat.error"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["cat.retry"].isHittable)
     }
 
@@ -106,7 +106,7 @@ final class FavoritesUITests: CatinderUITestCase {
 
     func testNavigationAvailableWhileLoading() {
         let app = launchCatinder(scenario: "loading")
-        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(element(app, "nav.favorites").isHittable)
         openFavorites(app)
         assertFavorites(app, [])

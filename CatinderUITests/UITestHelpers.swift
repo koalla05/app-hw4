@@ -7,6 +7,10 @@ import XCTest
 /// target, and a helper with the same name in a global extension would fail the build.
 /// `HW4GradingTests` derives from `XCTestCase` directly, so it never sees these members.
 class CatinderUITestCase: XCTestCase {
+    /// Generous default wait. CI simulators can be very slow (a single element query took
+    /// 4–25 s on a GitHub runner); waits return as soon as the condition holds, so a long
+    /// timeout costs nothing on a fast machine.
+    static let timeout: TimeInterval = 20
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
@@ -35,7 +39,7 @@ class CatinderUITestCase: XCTestCase {
     }
 
     /// Waits until `element` exists and has the given accessibility value.
-    func waitForValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = 10,
+    func waitForValue(_ element: XCUIElement, _ value: String, timeout: TimeInterval = CatinderUITestCase.timeout,
                       file: StaticString = #filePath, line: UInt = #line) {
         let predicate = NSPredicate(format: "exists == true AND value == %@", value)
         let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
@@ -50,7 +54,7 @@ class CatinderUITestCase: XCTestCase {
     }
 
     /// Waits until the element disappears.
-    func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval = 5,
+    func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval = CatinderUITestCase.timeout,
                               file: StaticString = #filePath, line: UInt = #line) {
         let predicate = NSPredicate(format: "exists == false")
         let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout)
@@ -70,14 +74,14 @@ class CatinderUITestCase: XCTestCase {
     /// Asserts the favorites list shows exactly these IDs, top to bottom.
     func assertFavorites(_ app: XCUIApplication, _ ids: [String], file: StaticString = #filePath, line: UInt = #line) {
         if ids.isEmpty {
-            XCTAssertTrue(element(app, "favorites.empty").waitForExistence(timeout: 5), file: file, line: line)
+            XCTAssertTrue(element(app, "favorites.empty").waitForExistence(timeout: Self.timeout), file: file, line: line)
             return
         }
         XCTAssertFalse(element(app, "favorites.empty").exists, file: file, line: line)
         var previousY = -CGFloat.infinity
         for id in ids {
             let row = element(app, "favorite.\(id)")
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "favorite.\(id) missing", file: file, line: line)
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "favorite.\(id) missing", file: file, line: line)
             XCTAssertEqual(row.value as? String, id, file: file, line: line)
             XCTAssertTrue(element(app, "favorite.remove.\(id)").isHittable, file: file, line: line)
             XCTAssertGreaterThan(row.frame.minY, previousY, "\(id) out of order", file: file, line: line)

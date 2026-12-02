@@ -83,7 +83,7 @@ final class PersistenceUITests: CatinderUITestCase {
 
         // Favorites are available while the new launch's first request is still pending.
         app = relaunch(app, scenario: "loading")
-        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "cat.loading").waitForExistence(timeout: Self.timeout))
         openFavorites(app)
         assertFavorites(app, ["milo"])
     }
