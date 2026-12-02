@@ -14,7 +14,7 @@ screen state and logic (no UIKit, unit-tested with stubs), and view controllers 
 state and forward user actions. View controllers talk only to their own view model; only
 view models talk to the model layer.
 
-Solid boxes are implemented; dashed boxes are planned.
+All components shown are implemented.
 
 ```mermaid
 flowchart TD
@@ -38,7 +38,7 @@ flowchart TD
     subgraph Model["Model"]
         SVC["FixtureCatService : CatService<br/>(provided, unchanged)<br/>new instance per launch"]
         FS["FavoritesStore<br/>ordered [Cat] → favorites.json<br/>(Application Support, atomic writes)"]
-        BF["BreedFilterStore<br/>active filter (bonus)"]:::planned
+        BF["BreedFilterStore (bonus)<br/>active filter → breedFilter.txt<br/>default all"]
     end
 
     ENV --> AE --> SD
@@ -46,7 +46,7 @@ flowchart TD
     SD -->|"creates; removeAll() if reset"| FS
     SD -->|"creates & injects"| DVM
     SD -->|"creates & injects"| FVM
-    SD -.-> BF
+    SD -->|"creates; reset() if reset"| BF
     SD --> TAB
     TAB --> DVC
     TAB --> FVC
@@ -61,7 +61,7 @@ flowchart TD
     FVM -->|"rows · remove(id)"| FS
     FS -->|"didChange notification"| DVM
     FS -->|"didChange notification"| FVM
-    DVM -.->|"read / save filter"| BF
+    DVM -->|"read / save filter"| BF
 
     classDef planned stroke-dasharray: 5 5,color:#888;
 ```
@@ -93,7 +93,10 @@ flowchart TD
   empty.
 - **Bonus:** buttons `breed.all|tabby|siamese` and a `breed.selection` element with value
   `all|tabby|siamese`. Choosing a filter cancels any in-flight request and requests the
-  next cat for that filter from the same service. Filter persisted; reset restores `all`.
+  next cat for that filter from the same service (also when tapping the active filter:
+  "selecting a filter requests a cat"). Filter buttons stay available while loading; the
+  stale result of a replaced request is ignored. `BreedFilterStore` persists the filter as
+  a small file written atomically; reset restores `all`.
 
 ## Milestones
 
@@ -104,8 +107,9 @@ flowchart TD
    and UI tests; `FavoritesViewModel` added ahead of the favorites screen. ✅
 4. **Navigation & Favorites screen** — tab bar, favorites view controller, add/remove,
    UI tests. ✅
-5. **Persistence end-to-end** — relaunch UI tests.
-6. **Bonus breed filter** — controls, filtered next/retry, persisted filter.
+5. **Persistence end-to-end** — relaunch UI tests. ✅
+6. **Bonus breed filter** — controls, filtered next/retry, persisted filter, unit and UI
+   tests. ✅
 7. **Tests & wrap-up** — view-model unit tests with a stub service, UI tests for every
    scenario, final worklog, submission.
 

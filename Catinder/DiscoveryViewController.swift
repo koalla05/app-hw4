@@ -1,7 +1,8 @@
 import UIKit
 
 /// Discovery screen: shows one cat at a time with Next / Favorite, a loading indicator,
-/// and an error state with Retry.
+/// and an error state with Retry. Bonus: a breed filter row (`breed.all|tabby|siamese`) with
+/// the active filter exposed by `breed.selection`.
 ///
 /// Controls that are unavailable in the current state are **hidden** (and disabled), not just
 /// disabled: XCUITest reports a disabled-but-visible button as hittable.
@@ -23,6 +24,10 @@ final class DiscoveryViewController: UIViewController {
     private lazy var nextButton = makeButton(title: "Next", systemImage: "arrow.right", id: "cat.next") { [weak self] in
         self?.viewModel.next()
     }
+    private let selectionLabel = UILabel()
+    private lazy var filterButtons: [BreedFilter: UIButton] = Dictionary(
+        uniqueKeysWithValues: BreedFilter.allCases.map { ($0, makeFilterButton(for: $0)) }
+    )
 
     init(viewModel: DiscoveryViewModel) {
         self.viewModel = viewModel
@@ -74,6 +79,24 @@ final class DiscoveryViewController: UIViewController {
         // Next stays available after a failure as well; only hidden while a request is pending.
         setAvailable(nextButton, !isLoading)
         updateFavoriteButton()
+        updateFilter()
+    }
+
+    /// Filter buttons stay available while loading: selecting another filter replaces the
+    /// pending request (see `DiscoveryViewModel.selectFilter`).
+    private func updateFilter() {
+        let active = viewModel.filter
+        selectionLabel.text = "Showing: \(active.title)"
+        selectionLabel.accessibilityValue = active.rawValue
+        for (filter, button) in filterButtons {
+            let isActive = filter == active
+            var configuration = isActive ? UIButton.Configuration.filled() : UIButton.Configuration.gray()
+            configuration.title = filter.title
+            configuration.cornerStyle = .capsule
+            button.configuration = configuration
+            button.isSelected = isActive
+            button.accessibilityTraits = isActive ? [.button, .selected] : .button
+        }
     }
 
     private func setAvailable(_ button: UIButton, _ available: Bool) {
@@ -123,9 +146,22 @@ final class DiscoveryViewController: UIViewController {
         errorLabel.numberOfLines = 0
         errorLabel.textAlignment = .center
         errorLabel.accessibilityIdentifier = "cat.error"
+
+        selectionLabel.font = .preferredFont(forTextStyle: .subheadline)
+        selectionLabel.adjustsFontForContentSizeCategory = true
+        selectionLabel.textColor = .secondaryLabel
+        selectionLabel.accessibilityIdentifier = "breed.selection"
     }
 
     private func layoutSubviews() {
+        let filterRow = UIStackView(arrangedSubviews: BreedFilter.allCases.compactMap { filterButtons[$0] })
+        filterRow.axis = .horizontal
+        filterRow.spacing = 8
+        filterRow.distribution = .fillEqually
+
+        let filterStack = UIStackView(arrangedSubviews: [selectionLabel, filterRow])
+        filterStack.axis = .vertical
+        filterStack.spacing = 8
         let contentStack = UIStackView(arrangedSubviews: [
             imageView, nameLabel, breedLabel, loadingIndicator, loadingLabel, errorLabel, retryButton
         ])
@@ -139,12 +175,17 @@ final class DiscoveryViewController: UIViewController {
         actionStack.spacing = 16
         actionStack.distribution = .fillEqually
 
-        [contentStack, actionStack].forEach {
+        [filterStack, contentStack, actionStack].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
+            filterStack.topAnchor.constraint(equalTo: guide.topAnchor, constant: 12),
+            filterStack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 24),
+            filterStack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -24),
+            contentStack.topAnchor.constraint(greaterThanOrEqualTo: filterStack.bottomAnchor, constant: 16),
+
             imageView.heightAnchor.constraint(equalToConstant: 200),
             imageView.widthAnchor.constraint(equalToConstant: 200),
 
@@ -158,6 +199,14 @@ final class DiscoveryViewController: UIViewController {
             actionStack.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -24),
             actionStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 50)
         ])
+    }
+
+    private func makeFilterButton(for filter: BreedFilter) -> UIButton {
+        let button = UIButton(configuration: .gray(), primaryAction: UIAction { [weak self] _ in
+            self?.viewModel.selectFilter(filter)
+        })
+        button.accessibilityIdentifier = "breed.\(filter.rawValue)"
+        return button
     }
 
     private func makeButton(title: String, systemImage: String, id: String, action: @escaping () -> Void) -> UIButton {

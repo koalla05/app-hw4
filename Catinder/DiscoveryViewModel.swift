@@ -21,17 +21,15 @@ final class DiscoveryViewModel: NSObject {
     /// favorite button can reflect whether the displayed cat is saved.
     var onFavoritesChange: (() -> Void)?
 
-    /// Breed filter passed to the service (`nil` = all). Used by the bonus filter later.
-    private(set) var breedID: String?
-
     private let service: CatService
     private let favoritesStore: FavoritesStore
+    private let filterStore: BreedFilterStore
     private var currentTask: Task<Void, Never>?
 
-    init(service: CatService, favoritesStore: FavoritesStore, breedID: String? = nil) {
+    init(service: CatService, favoritesStore: FavoritesStore, filterStore: BreedFilterStore) {
         self.service = service
         self.favoritesStore = favoritesStore
-        self.breedID = breedID
+        self.filterStore = filterStore
         super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(favoritesDidChange),
@@ -50,6 +48,9 @@ final class DiscoveryViewModel: NSObject {
 
     var isLoading: Bool { currentTask != nil }
 
+    /// Bonus: the active (persisted) breed filter; requests, next and retry use it.
+    var filter: BreedFilter { filterStore.filter }
+
     var isDisplayedCatFavorite: Bool {
         displayedCat.map { favoritesStore.contains(id: $0.id) } ?? false
     }
@@ -64,6 +65,17 @@ final class DiscoveryViewModel: NSObject {
 
     func retry() { requestNextCat() }
 
+    /// Bonus: selects a breed filter, persists it, and requests the next cat for that filter
+    /// from the same service. A request that is still pending for the previous filter is
+    /// cancelled first, so there is never more than one request in flight and its stale
+    /// result is ignored.
+    func selectFilter(_ filter: BreedFilter) {
+        filterStore.save(filter)
+        currentTask?.cancel()
+        currentTask = nil
+        requestNextCat()
+    }
+
     /// Saves the displayed cat. Idempotent; does nothing while loading or after a failure.
     func favorite() {
         guard let cat = displayedCat else { return }
@@ -74,7 +86,7 @@ final class DiscoveryViewModel: NSObject {
     private func requestNextCat() {
         guard currentTask == nil else { return }
         state = .loading
-        let breedID = breedID
+        let breedID = filter.breedID
         currentTask = Task { [weak self, service] in
             let result: Result<Cat, Error>
             do {

@@ -7,6 +7,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private(set) var environment = AppEnvironment()
     private(set) var catService: CatService?
     private(set) var favoritesStore: FavoritesStore?
+    private(set) var filterStore: BreedFilterStore?
 
     func scene(
         _ scene: UIScene,
@@ -18,15 +19,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Build dependencies before any UI is shown. Reset only when explicitly requested,
         // never merely because the app was relaunched.
         let favoritesStore = FavoritesStore()
+        let filterStore = BreedFilterStore()
         if environment.shouldReset {
             favoritesStore.removeAll()
+            filterStore.reset()
         }
         self.favoritesStore = favoritesStore
+        self.filterStore = filterStore
         let catService = environment.makeCatService()
         self.catService = catService
 
         let discovery = DiscoveryViewController(
-            viewModel: DiscoveryViewModel(service: catService, favoritesStore: favoritesStore)
+            viewModel: DiscoveryViewModel(service: catService, favoritesStore: favoritesStore, filterStore: filterStore)
         )
         let favorites = FavoritesViewController(
             viewModel: FavoritesViewModel(favoritesStore: favoritesStore)

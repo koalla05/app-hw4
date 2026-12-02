@@ -45,3 +45,35 @@ extension XCTestCase {
         XCTAssertEqual(result, .completed, "\(element) did not disappear", file: file, line: line)
     }
 }
+
+/// Navigation and favorites-list helpers shared by UI tests.
+extension XCTestCase {
+    func openFavorites(_ app: XCUIApplication) {
+        app.element("nav.favorites").tap()
+    }
+
+    func openDiscovery(_ app: XCUIApplication) {
+        app.element("nav.discovery").tap()
+    }
+
+    /// Asserts the favorites list shows exactly these IDs, top to bottom.
+    func assertFavorites(_ app: XCUIApplication, _ ids: [String], file: StaticString = #filePath, line: UInt = #line) {
+        if ids.isEmpty {
+            XCTAssertTrue(app.element("favorites.empty").waitForExistence(timeout: 5), file: file, line: line)
+            return
+        }
+        XCTAssertFalse(app.element("favorites.empty").exists, file: file, line: line)
+        var previousY = -CGFloat.infinity
+        for id in ids {
+            let row = app.element("favorite.\(id)")
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "favorite.\(id) missing", file: file, line: line)
+            XCTAssertEqual(row.value as? String, id, file: file, line: line)
+            XCTAssertTrue(app.element("favorite.remove.\(id)").isHittable, file: file, line: line)
+            XCTAssertGreaterThan(row.frame.minY, previousY, "\(id) out of order", file: file, line: line)
+            previousY = row.frame.minY
+        }
+        for id in ["milo", "luna", "leo"] where !ids.contains(id) {
+            XCTAssertFalse(app.element("favorite.\(id)").exists, "favorite.\(id) should be absent", file: file, line: line)
+        }
+    }
+}

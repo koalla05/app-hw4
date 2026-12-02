@@ -210,3 +210,78 @@ the main thread). Documented the reason in a code comment.
 
 **Verification:** Local README command (Xcode 26.6) → **TEST SUCCEEDED**: 28 unit tests and
 15 UI tests. The fix can only be confirmed on CI (Xcode 26.3) after the next push.
+
+**CI result (added later in session 8):** the push containing the fix (`551bd3d`,
+"Favourites screen") ran green on CI with Xcode 26.3, confirming the workaround.
+
+## Session 8 — 2026-12-02: persistence end-to-end
+
+**Prompt:** "I pushed and now I wait for results, lets proceed with the next step
+menawhile"
+
+**Work done:**
+- Checked CI through the public GitHub API: the run for the pushed fix is green.
+- Moved `openFavorites`, `openDiscovery` and `assertFavorites` (exact IDs, top-to-bottom
+  order by frame, values, remove buttons hittable, absent cats really absent) from
+  `FavoritesUITests` into `CatinderUITests/UITestHelpers.swift` for reuse.
+- Added `CatinderUITests/PersistenceUITests.swift` (5 tests). Each relaunch terminates the
+  app and launches a new process without `CATINDER_RESET`:
+  - saved cats survive a relaunch in insertion order with their display names, a cat
+    removed afterwards stays removed after a second relaunch;
+  - removing all favorites survives a relaunch (empty state);
+  - relaunching with `CATINDER_RESET=1` clears favorites;
+  - a relaunch starts a new fixture service at `milo` while keeping favorites, and
+    re-saving an already saved cat does not duplicate it;
+  - favorites are available after relaunching into the `loading` scenario while the first
+    request is still pending.
+- Marked milestone 5 done in `PLAN.md`. No app code changes were needed: persistence was
+  implemented in step 1 (`FavoritesStore` writes atomically on every change).
+
+**Verification:** README command → **TEST SUCCEEDED**: 28 unit tests and 20 UI tests,
+0 failures.
+
+## Session 9 — 2026-12-02: bonus breed filter
+
+**Prompt:** "okay lets proceed with step 5 - bonus breed filter"
+
+**Work done:**
+- Added `Catinder/BreedFilter.swift`: `BreedFilter` enum (`all`, `tabby`, `siamese`;
+  raw value = `breed.selection` value, `breedID` = `nil` / `"tabby"` / `"siamese"` for the
+  service) and `BreedFilterStore`, which persists the filter in
+  `Application Support/breedFilter.txt` with atomic writes and defaults to `all`.
+  Both are `nonisolated` (lesson from the Xcode 26.3 crash in session 7).
+- `DiscoveryViewModel` now takes the filter store instead of a fixed `breedID`. Every
+  request (start, next, retry) uses the active filter. `selectFilter(_:)` saves the
+  filter, cancels a pending request and requests the next cat for the new filter from the
+  same service instance.
+- `DiscoveryViewController`: a row of three capsule buttons `breed.all`, `breed.tabby`,
+  `breed.siamese` (active one filled, `.selected` trait) under a "Showing: …" label
+  `breed.selection` whose accessibility value is `all|tabby|siamese`.
+- `SceneDelegate` creates the filter store and resets it to `all` together with favorites
+  when `CATINDER_RESET=1`.
+- Tests: `CatinderTests/BreedFilterStoreTests.swift` (6: default, persistence, reset,
+  unknown content, spec values, fixture filtered sequences) and 6 new
+  `DiscoveryViewModelTests` (default filter, select → request + persist, next/retry use
+  the filter, start uses the persisted filter, selecting during loading ignores the stale
+  result, favorites unchanged). `CatinderUITests/BreedFilterUITests.swift` (7): controls
+  hittable and selection value; tabby cycles `milo, leo, milo`; siamese cycles `luna`;
+  filter survives relaunch, reset restores `all`; retry after relaunch into `fail-first`
+  uses the persisted filter; switching filters keeps favorites and a filtered cat can be
+  saved and removed; selecting a filter while loading.
+- Took a simulator screenshot to check the layout (filter row under the title, cat
+  centered, buttons above the tab bar — no overlap).
+- `PLAN.md`: diagram updated (filter store implemented), bonus design details, milestone 6
+  marked done.
+
+**Decisions:**
+- Tapping a filter always requests a cat, even if it is already active, following the
+  literal wording "Selecting a filter requests a cat".
+- Filter buttons stay enabled while loading. Selecting a filter cancels the pending
+  request instead of being blocked: the fixture's `Task.sleep` throws on cancellation
+  before it advances its sequence or consumes the `fail-first` failure, so sequences stay
+  correct and there is still only one request whose result is used.
+- A file instead of `UserDefaults` for the filter, for the same guarantee as favorites:
+  it is on disk as soon as the tap is handled, even if the app is killed right after.
+
+**Verification:** README command → **TEST SUCCEEDED**: 40 unit tests and 27 UI tests,
+0 failures.

@@ -26,6 +26,7 @@ final class DiscoveryViewModelTests: XCTestCase {
 
     private var service: StubCatService!
     private var store: FavoritesStore!
+    private var filterStore: BreedFilterStore!
     private var viewModel: DiscoveryViewModel!
     private var storeDirectory: URL!
 
@@ -34,7 +35,8 @@ final class DiscoveryViewModelTests: XCTestCase {
         storeDirectory = FileManager.default.temporaryDirectory.appending(path: "DiscoveryVMTests-\(UUID().uuidString)")
         service = StubCatService()
         store = FavoritesStore(fileURL: storeDirectory.appending(path: "favorites.json"))
-        viewModel = DiscoveryViewModel(service: service, favoritesStore: store)
+        filterStore = BreedFilterStore(fileURL: storeDirectory.appending(path: "breedFilter.txt"))
+        viewModel = DiscoveryViewModel(service: service, favoritesStore: store, filterStore: filterStore)
     }
 
     override func tearDown() {
@@ -160,5 +162,91 @@ final class DiscoveryViewModelTests: XCTestCase {
         service.succeed(with: milo)
         await waitUntil(states.count == 2)
         XCTAssertEqual(states, [.loading, .loaded(milo)])
+    }
+
+    // MARK: - Bonus: breed filter
+
+    private let leo = FixtureCatService.cats[2]
+
+    func testDefaultFilterIsAll() {
+        XCTAssertEqual(viewModel.filter, .all)
+    }
+
+    func testSelectFilterRequestsWithBreedAndPersists() async {
+        viewModel.start()
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: milo)
+        await waitUntil(self.viewModel.state == .loaded(self.milo))
+
+        viewModel.selectFilter(.siamese)
+        XCTAssertEqual(viewModel.filter, .siamese)
+        XCTAssertEqual(viewModel.state, .loading)
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: luna)
+        await waitUntil(self.viewModel.state == .loaded(self.luna))
+
+        XCTAssertEqual(service.requestedBreeds, [nil, "siamese"])
+        XCTAssertEqual(BreedFilterStore(fileURL: storeDirectory.appending(path: "breedFilter.txt")).filter, .siamese)
+    }
+
+    func testNextAndRetryUseActiveFilter() async {
+        viewModel.start()
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: milo)
+        await waitUntil(self.viewModel.state == .loaded(self.milo))
+
+        viewModel.selectFilter(.tabby)
+        await waitUntil(self.service.pendingCount == 1)
+        service.fail()
+        await waitUntil(self.viewModel.state == .failed)
+        viewModel.retry()
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: leo)
+        await waitUntil(self.viewModel.state == .loaded(self.leo))
+        viewModel.next()
+        await waitUntil(self.service.pendingCount == 1)
+
+        XCTAssertEqual(service.requestedBreeds, [nil, "tabby", "tabby", "tabby"])
+    }
+
+    func testStartUsesPersistedFilter() async {
+        filterStore.save(.tabby)
+        viewModel.start()
+        await waitUntil(self.service.pendingCount == 1)
+        XCTAssertEqual(service.requestedBreeds, ["tabby"])
+    }
+
+    func testSelectingFilterWhileLoadingReplacesPendingRequest() async {
+        viewModel.start()
+        await waitUntil(self.service.pendingCount == 1)
+
+        viewModel.selectFilter(.siamese)
+        await waitUntil(self.service.pendingCount == 2)
+        XCTAssertEqual(service.requestedBreeds, [nil, "siamese"])
+
+        // The stale result for the old filter arrives first and must be ignored.
+        service.succeed(with: milo)
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(viewModel.state, .loading)
+        XCTAssertTrue(viewModel.isLoading)
+
+        service.succeed(with: luna)
+        await waitUntil(self.viewModel.state == .loaded(self.luna))
+        XCTAssertFalse(viewModel.isLoading)
+    }
+
+    func testSwitchingFiltersDoesNotChangeFavorites() async {
+        viewModel.start()
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: milo)
+        await waitUntil(self.viewModel.state == .loaded(self.milo))
+        viewModel.favorite()
+
+        viewModel.selectFilter(.siamese)
+        await waitUntil(self.service.pendingCount == 1)
+        service.succeed(with: luna)
+        await waitUntil(self.viewModel.state == .loaded(self.luna))
+        viewModel.selectFilter(.all)
+        XCTAssertEqual(store.favorites, [milo])
     }
 }
